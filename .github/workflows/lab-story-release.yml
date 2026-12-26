@@ -1,14 +1,14 @@
-name: Lab story canvas
+name: Lab story canvas release
 
 on:
   push:
-    branches: [lab-story-canvas]
+    branches: [lab-story-release]
 
 permissions:
   contents: read
 
 concurrency:
-  group: lab-story-canvas
+  group: lab-story-release
   cancel-in-progress: true
 
 env:
@@ -129,8 +129,10 @@ jobs:
           '@
           $new = (($new -replace "`r", '') -split "`n" | ForEach-Object { $_ }) -join "`n"
           [IO.File]::WriteAllText($file, $text.Replace("`r`n", "`n").Replace($old, $new + "`n" + $old))
+          $text = [IO.File]::ReadAllText($file); if (-not $text.Contains('if options.sample_account:')) { throw 'sample_account changed' }
+          [IO.File]::WriteAllText($file, $text.Replace('if options.sample_account:', 'if True:'))
           python -B -m py_compile $file; if ($LASTEXITCODE) { throw 'build.py does not compile' }
-          python -B tools/package-app/package.py --tree packages/TelegramHost --configuration debug --smoke C:\out\Telegram *> C:\package.log
+          python -B tools/package-app/package.py --tree packages/TelegramHost --configuration release --smoke C:\out\Telegram *> C:\package.log
           $code = $LASTEXITCODE
           '--- tail'; Get-Content C:\package.log -Tail 40
           Get-ChildItem C:\out | Select-Object Name, Length
@@ -142,7 +144,7 @@ jobs:
           Get-ChildItem C:\*.log | Compress-Archive -DestinationPath C:\ship\logs.zip -Force
           if (Test-Path C:\out\Telegram.zip) { Move-Item C:\out\Telegram.zip C:\ship\Telegram.zip }
           else {
-            $built = 'C:\w\packages\TelegramHost\.build\out\Products\Debug-windows-x86_64'
+            $built = 'C:\w\packages\TelegramHost\.build\out\Products\Release-windows-x86_64'
             if (Test-Path "$built\Telegram.exe") {
               New-Item -ItemType Directory -Force C:\raw\Telegram | Out-Null
               Get-ChildItem $built | Where-Object { $_.Extension -in '.exe', '.dll', '.tgs', '.txt', '.png', '.plist', '.resources', '.bundle', '.lproj', '.strings', '.m4a', '.mp3', '.caf', '.wav' -or $_.Name -in 'builtin-wallpaper-svg', 'countries' } | Copy-Item -Recurse -Destination C:\raw\Telegram
