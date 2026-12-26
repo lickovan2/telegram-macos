@@ -13,7 +13,7 @@ concurrency:
 
 env:
   PYTHONUTF8: '1'
-  LOOM_SHA: 81f43621925d83bd1d2b66aed910d033e6002ed2
+  LOOM_SHA: cbbbdc71f34aa8cbc8e92fafc8b25b28ff78de4b
 
 jobs:
   app:
@@ -56,13 +56,13 @@ jobs:
           $fresh = -not (Test-Path C:\w\.git)
           if ($fresh) { git clone -q --filter=blob:none --single-branch --branch loom https://github.com/TelegramMessenger/telegram-macos.git C:\w; ok }
           Set-Location C:\w
-          git fetch -q https://github.com/lickovan2/telegram-macos.git $env:LOOM_SHA; ok
+          git fetch -q origin $env:LOOM_SHA; ok
           git checkout -q -f $env:LOOM_SHA; ok
           git clean -fdq -e .build
           git config submodule.submodules/tg_owt.url https://github.com/macosswift/tg_owt.git
           git config submodule.submodules/tgcalls.url https://github.com/TelegramMessenger/tgcalls.git
           foreach ($path in 'packages/Loom', 'submodules/libprisma', 'submodules/tlottie', 'submodules/tinyasr', 'submodules/tg_owt', 'submodules/tgcalls', 'third-party/widget-sandbox', 'third-party/twidget') { git submodule update --init --force --depth 1 -- $path; ok }
-          git -C packages/Loom fetch -q --depth 1 https://github.com/lickovan2/Loom.git films-pin; ok
+          git -C packages/Loom fetch -q --depth 1 https://github.com/lickovan2/Loom.git app-pin; ok
           git -C packages/Loom checkout -q -f FETCH_HEAD; ok
           git -C packages/Loom log -1 --format='%H %s'
           if ($fresh) {
@@ -117,21 +117,6 @@ jobs:
           $env:TELEGRAM_ENGINE = 'C:\e'
           $file = 'C:\w\packages\TelegramHost\build.py'
           $text = [IO.File]::ReadAllText($file)
-          $old = "    for package, names in HELPERS.items():`n        folder = ROOT"
-          if (-not $text.Replace("`r`n", "`n").Contains($old)) { throw 'build_helpers changed' }
-          $new = @'
-              def build_ahead(item):
-                  folder = ROOT / "packages" / item[0]
-                  built = products("release", *HELPER_BUILD, cwd=folder)
-                  for name in item[1]:
-                      forget_older(built / PROGRAM(name))
-                      run("swift", "build", "--configuration", "release", "--product", name, *HELPER_BUILD, *flags, cwd=folder)
-              from concurrent.futures import ThreadPoolExecutor
-              with ThreadPoolExecutor(2) as pool:
-                  list(pool.map(build_ahead, HELPERS.items()))
-          '@
-          $new = (($new -replace "`r", '') -split "`n" | ForEach-Object { $_ }) -join "`n"
-          [IO.File]::WriteAllText($file, $text.Replace("`r`n", "`n").Replace($old, $new + "`n" + $old))
           $text = [IO.File]::ReadAllText($file); if (-not $text.Contains('if options.sample_account:')) { throw 'sample_account changed' }
           [IO.File]::WriteAllText($file, $text.Replace('if options.sample_account:', 'if True:'))
           python -B -m py_compile $file; if ($LASTEXITCODE) { throw 'build.py does not compile' }
