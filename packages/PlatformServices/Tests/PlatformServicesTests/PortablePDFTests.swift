@@ -151,8 +151,8 @@ final class PortablePDFTests: XCTestCase {
     }
 
     func testAFontReachedThroughALinkIsRead() throws {
-        let link = folder.appendingPathComponent("link.ttf").path
-        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: try file(PDFTestFont(characters: "a")))
+        let link = folder.appendingPathComponent("link.ttf").path, font = try file(PDFTestFont(characters: "a"))
+        guard (try? FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: font)) != nil else { throw XCTSkip("Creating symbolic links is unavailable on this host") }
         XCTAssertNotNil(make(NSAttributedString(string: "a"), PDFTestFonts(regular: link)))
     }
 
