@@ -1,0 +1,51 @@
+name: Lab model names
+on:
+  push:
+    branches: [lab-models]
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Tools
+        timeout-minutes: 30
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+          git config --global core.longpaths true; git config --global core.symlinks true; git config --global core.autocrlf false
+          git config --global user.name lab; git config --global user.email lab@localhost
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          Get-PSDrive C, D -ErrorAction SilentlyContinue | Select-Object Name, Free
+          curl.exe -fsSLo "$env:RUNNER_TEMP\swift.exe" "https://download.swift.org/swift-6.4.4-release/windows10/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-windows10.exe"
+          if ((Get-AuthenticodeSignature "$env:RUNNER_TEMP\swift.exe").Status -ne 'Valid') { throw 'the installer is not signed' }
+          $p = Start-Process -Wait -PassThru "$env:RUNNER_TEMP\swift.exe" -ArgumentList '/install', '/quiet', '/norestart', 'OptionsInstallAssertsToolchain=0', 'OptionsInstallNoAssertsToolchain=1'
+          "installer: $($p.ExitCode)"; Remove-Item "$env:RUNNER_TEMP\swift.exe"
+          $swift = @("$env:LOCALAPPDATA\Programs\Swift", "$env:ProgramFiles\Swift", 'C:\Library\Developer') | Where-Object { Test-Path "$_\Toolchains" } | Select-Object -First 1
+          if (-not $swift) { throw 'Swift was not installed' }
+          python -m pip install -q meson ninja psutil
+          choco install make nasm -y --no-progress | Select-Object -Last 2
+          rustup toolchain install stable --profile minimal 2>&1 | Select-Object -Last 2
+          rustup default stable 2>&1 | Select-Object -Last 1
+          'C:\Program Files\NASM', 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', "$env:ProgramData\chocolatey\bin", 'C:\Program Files\Git\cmd', "$swift\Runtimes\6.4.4\usr\bin", "$swift\Toolchains\6.4.4+NoAsserts\usr\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          "SDKROOT=$swift\Platforms\6.4.4\Windows.platform\Developer\SDKs\Windows.sdk" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Engine
+        run: |
+          git clone -q --filter=blob:none --single-branch --branch loom https://github.com/TelegramMessenger/telegram-macos.git C:\w; Set-Location C:\w
+          git fetch -q https://github.com/lickovan2/telegram-macos.git models-open-on-windows; git checkout -q FETCH_HEAD; git log -1 --format='%H %s'
+          git clone -q --filter=blob:none --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
+          git -C submodules/telegram-ios submodule update --init -- third-party/mtproto-engine
+          python -B tools/engine/stage.py C:\e *> C:\engine.log; $code = $LASTEXITCODE; Get-Content C:\engine.log -Tail 8; if ($code) { exit $code }
+          Set-Location C:\e; cargo build --release --manifest-path native/Cargo.toml 2>&1 | Select-Object -Last 3
+      - name: With the change
+        run: |
+          Set-Location C:\e
+          swift build --product TelegramEnginePackageTests *> C:\build.log; Get-Content C:\build.log -Tail 5
+          swift test --skip-build --filter EngineTests *> C:\with.log; $code = $LASTEXITCODE
+          Select-String -Path C:\with.log -Pattern 'error:|Executed|JumpAhead' | Select-Object -Last 30 | ForEach-Object { $_.Line }
+          exit $code
