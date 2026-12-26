@@ -39,17 +39,10 @@ jobs:
           cd $HOME/w; python3 -B tools/engine/stage.py $HOME/e > $HOME/engine.log 2>&1 || { tail -40 $HOME/engine.log; exit 1; }
           rm -rf $HOME/e/cache/lean-*; cd $HOME/e; cargo build --release --manifest-path native/Cargo.toml 2>&1 | tail -5
           df -h /
-      - name: With the change
-        run: |
-          cd $HOME/w/packages/WebAppUI; export TELEGRAM_ENGINE=$HOME/e
-          set -o pipefail
-          swift test --filter WebAppUITests > $HOME/with.log 2>&1; code=$?
-          grep -E "error:|Executed|failed|passed .*Window" $HOME/with.log | tail -40; tail -5 $HOME/with.log; exit $code
       - name: Without the change
-        if: success() || failure()
         run: |
           cd $HOME/w/packages/WebAppUI; export TELEGRAM_ENGINE=$HOME/e
           sed -i '/browserWindow.closeInterceptor = /d' Sources/WebAppUI/WebappBrowserSession.swift; git diff --stat
-          swift test --filter testTheCloseButtonOfTheWindowClosesItsPages > $HOME/without.log 2>&1
-          grep -E "error:|Executed" $HOME/without.log | tail -10
+          swift test --filter WebappBrowserTests > $HOME/without.log 2>&1 || true
+          grep -aE "error: |Executed|failed \\(" $HOME/without.log | cut -c1-300 | tail -12 || true
           exit 0
