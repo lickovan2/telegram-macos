@@ -6,11 +6,12 @@ ROOT, WORK = Path(__file__).resolve().parents[1], Path("C:/b")
 PACKAGE, FILE = ROOT / "packages/LoomTelegram", ROOT / "packages/Loom/Sources/LoomCore/TextRollModel.swift"
 WORK.mkdir(exist_ok=True)
 FLAGS = ["--configuration", "debug", "--jobs", str(os.cpu_count()), "--manifest-cache", "none", "-Xcxx", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", "--scratch-path", "C:\\b\\s"]
-PLACES = [Path(folder) / "dispatch.dll" for folder in os.environ["PATH"].split(";") if "\\Swift\\" in folder and (Path(folder) / "dispatch.dll").is_file()]
+SWIFT = Path(os.environ["SDKROOT"]).parents[5]
+PLACES = [path for path in SWIFT.rglob("dispatch.dll") if "usr\\bin" in str(path) and "x86_64" not in str(path)]
 RESULTS = []
 print(os.cpu_count(), "cores", PLACES, flush=True)
 libraries = {"stock": WORK / "stock.dll", "rebuilt": Path("C:/d/rebuilt/dispatch.dll"), "patched": Path("C:/d/patched/dispatch.dll")}
-shutil.copy2(PLACES[0], libraries["stock"])
+shutil.copy2(next(path for path in PLACES if "Toolchains" in str(path)), libraries["stock"])
 print({name: path.stat().st_size for name, path in libraries.items()}, flush=True)
 
 
@@ -27,25 +28,30 @@ def build(kind, library):
                 break
             except PermissionError:
                 time.sleep(0.5)
-    before, start, own = busy(), time.time(), 0.0
+    assert all(place.stat().st_size == libraries[library].stat().st_size for place in PLACES)
+    before, start = busy(), time.time()
     with open(WORK / f"{kind}-{library}-{len(RESULTS)}.log", "w") as out:
         process = subprocess.Popen(["swift", "build", *FLAGS], cwd=PACKAGE, stdout=out, stderr=subprocess.STDOUT)
         known, loaded = {}, set()
         while process.poll() is None:
-            for child in psutil.Process(process.pid).children(recursive=True) if psutil.pid_exists(process.pid) else ():
+            try:
+                children = psutil.Process(process.pid).children(recursive=True)
+            except psutil.Error:
+                children = []
+            for child in children:
                 try:
                     if child.name().lower() == "swift-build.exe":
                         spent = child.cpu_times()
                         known[child.pid] = spent.user + spent.system
                         if time.time() - start < 5:
-                            loaded.update(entry.path for entry in child.memory_maps() if entry.path.lower().endswith("dispatch.dll"))
-                except psutil.Error:
+                            loaded.update(entry.path for entry in child.memory_maps() if entry.path.lower().endswith("\\dispatch.dll"))
+                except (psutil.Error, OSError):
                     pass
             time.sleep(0.5)
             if time.time() - start > 1500:
                 print("HUNG", kind, library, flush=True)
                 subprocess.run(["taskkill", "/f", "/t", "/pid", str(process.pid)])
-    one = dict(kind=kind, library=library, code=process.returncode, wall=round(time.time() - start, 1), cpu=round(busy() - before), swift_build=round(sum(known.values()), 1), loaded=sorted(loaded))
+    one = dict(kind=kind, library=library, code=process.returncode, wall=round(time.time() - start, 1), cpu=round(busy() - before), swift_build=round(sum(known.values()), 1), loaded=[(path[-40:], os.path.getsize(path)) for path in sorted(loaded)])
     RESULTS.append(one)
     print(json.dumps(one), flush=True)
 
