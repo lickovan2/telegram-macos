@@ -9,7 +9,7 @@ FLAGS = ["--configuration", "debug", "--jobs", str(os.cpu_count()), "--manifest-
 PLACES = [Path(folder) / "dispatch.dll" for folder in os.environ["PATH"].split(";") if "\\Swift\\" in folder and (Path(folder) / "dispatch.dll").is_file()]
 RESULTS = []
 print(os.cpu_count(), "cores", PLACES, flush=True)
-libraries = {"stock": WORK / "stock.dll", "rebuilt": Path("C:/d/rebuilt/bin/dispatch.dll"), "patched": Path("C:/d/patched/bin/dispatch.dll")}
+libraries = {"stock": WORK / "stock.dll", "rebuilt": Path("C:/d/rebuilt/dispatch.dll"), "patched": Path("C:/d/patched/dispatch.dll")}
 shutil.copy2(PLACES[0], libraries["stock"])
 print({name: path.stat().st_size for name, path in libraries.items()}, flush=True)
 
