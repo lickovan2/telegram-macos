@@ -1,0 +1,39 @@
+name: Lab pipe spin
+on:
+  push:
+    branches: [lab-pipe-spin]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 340
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: |
+          git config --global core.longpaths true; git config --global core.symlinks true; git config --global core.autocrlf false
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          curl.exe -fsSLo "$env:RUNNER_TEMP\swift.exe" "https://download.swift.org/swift-6.4.4-release/windows10/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-windows10.exe"
+          if ((Get-AuthenticodeSignature "$env:RUNNER_TEMP\swift.exe").Status -ne 'Valid') { throw 'the installer is not signed' }
+          Start-Process -Wait "$env:RUNNER_TEMP\swift.exe" -ArgumentList '/install', '/quiet', '/norestart', 'OptionsInstallAssertsToolchain=0', 'OptionsInstallNoAssertsToolchain=1'
+          $swift = @("$env:LOCALAPPDATA\Programs\Swift", "$env:ProgramFiles\Swift", 'C:\Library\Developer') | Where-Object { Test-Path "$_\Toolchains" } | Select-Object -First 1
+          "$swift\Runtimes\6.4.4\usr\bin", "$swift\Toolchains\6.4.4+NoAsserts\usr\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          "SDKROOT=$swift\Platforms\6.4.4\Windows.platform\Developer\SDKs\Windows.sdk" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          python -m pip install -q psutil
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 -- packages/Loom
+      - name: Two builds of libdispatch
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          foreach ($name in 'rebuilt', 'patched') {
+            git clone -q --depth 1 --branch swift-6.4.4-RELEASE https://github.com/swiftlang/swift-corelibs-libdispatch.git "C:\d\src-$name"
+            if ($name -eq 'patched') { python -B lab/pipe_spin.patch.py C:/d/src-patched; if ($LASTEXITCODE) { exit 1 }; git -C C:\d\src-patched diff }
+            cmd /c "call ""$vs\VC\Auxiliary\Build\vcvars64.bat"" >nul && cmake -G Ninja -S C:\d\src-$name -B C:\d\$name -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_MT=mt -DENABLE_SWIFT=NO -DBUILD_TESTING=NO -DBUILD_SHARED_LIBS=YES && cmake --build C:\d\$name"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          Get-ChildItem -Recurse C:\d\rebuilt, C:\d\patched -Filter *.dll | Select-Object FullName, Length
+      - run: python -B lab/pipe_spin.py
+        env:
+          PYTHONUTF8: '1'
