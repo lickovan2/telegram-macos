@@ -13,7 +13,7 @@ concurrency:
 
 env:
   PYTHONUTF8: '1'
-  LOOM_SHA: 7f5850a3f2b3772402f6a4ef7d525704294e5380
+  LOOM_SHA: 81f43621925d83bd1d2b66aed910d033e6002ed2
 
 jobs:
   app:
