@@ -13,7 +13,7 @@ concurrency:
 
 env:
   PYTHONUTF8: '1'
-  LOOM_SHA: afad9434ae01f9874ca2506c6b44be88bf1df900
+  LOOM_SHA: 4291835f2ced06f7426b7ed089317774bf75f9d8
 
 jobs:
   app:
@@ -47,7 +47,7 @@ jobs:
         id: calls
         with:
           path: C:\keep
-          key: calls-x64-1
+          key: calls-x64-2
       - name: Sources
         timeout-minutes: 40
         run: |
@@ -95,7 +95,7 @@ jobs:
         if: steps.calls.outputs.cache-hit != 'true'
         with:
           path: C:\keep
-          key: calls-x64-1
+          key: calls-x64-2
       - name: Engine
         timeout-minutes: 90
         run: |
