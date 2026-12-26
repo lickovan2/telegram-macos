@@ -30,20 +30,22 @@ def build(kind, library):
     before, start, own = busy(), time.time(), 0.0
     with open(WORK / f"{kind}-{library}-{len(RESULTS)}.log", "w") as out:
         process = subprocess.Popen(["swift", "build", *FLAGS], cwd=PACKAGE, stdout=out, stderr=subprocess.STDOUT)
-        known = {}
+        known, loaded = {}, set()
         while process.poll() is None:
             for child in psutil.Process(process.pid).children(recursive=True) if psutil.pid_exists(process.pid) else ():
                 try:
                     if child.name().lower() == "swift-build.exe":
                         spent = child.cpu_times()
                         known[child.pid] = spent.user + spent.system
+                        if time.time() - start < 5:
+                            loaded.update(entry.path for entry in child.memory_maps() if entry.path.lower().endswith("dispatch.dll"))
                 except psutil.Error:
                     pass
             time.sleep(0.5)
             if time.time() - start > 1500:
                 print("HUNG", kind, library, flush=True)
                 subprocess.run(["taskkill", "/f", "/t", "/pid", str(process.pid)])
-    one = dict(kind=kind, library=library, code=process.returncode, wall=round(time.time() - start, 1), cpu=round(busy() - before), swift_build=round(sum(known.values()), 1))
+    one = dict(kind=kind, library=library, code=process.returncode, wall=round(time.time() - start, 1), cpu=round(busy() - before), swift_build=round(sum(known.values()), 1), loaded=sorted(loaded))
     RESULTS.append(one)
     print(json.dumps(one), flush=True)
 
@@ -54,18 +56,18 @@ def edit(number):
 
 original = FILE.read_bytes()
 build("warmup", "stock")
-for pair in range(4):
+for pair in range(5):
     for library in ("stock", "patched")[:: 1 if pair % 2 == 0 else -1]:
         shutil.rmtree("\\\\?\\C:\\b\\s", ignore_errors=True)
         build("clean", library)
 edit(0)
 build("warmup", "stock")
 for turn in range(5):
-    for number, library in enumerate(("stock", "rebuilt", "patched")[:: 1 if turn % 2 == 0 else -1]):
+    for number, library in enumerate(("stock", "patched")[:: 1 if turn % 2 == 0 else -1]):
         edit(10 * turn + number + 1)
         build("body", library)
-for turn in range(4):
-    for library in ("stock", "rebuilt", "patched"):
+for turn in range(5):
+    for library in ("stock", "patched")[:: 1 if turn % 2 == 0 else -1]:
         build("noop", library)
 FILE.write_bytes(original)
 for kind in ("clean", "body", "noop"):
