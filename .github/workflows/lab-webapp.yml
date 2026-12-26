@@ -1,0 +1,55 @@
+name: Lab mini app window
+on:
+  push:
+    branches: [lab-webapp]
+permissions:
+  contents: read
+concurrency:
+  group: lab-webapp
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      PYTHONUTF8: '1'
+      FIX: mini-app-window-closes
+    steps:
+      - name: Tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -q; sudo apt-get install -yq libasound2-dev libcurl4-openssl-dev libxml2-dev libncurses-dev libz3-dev binutils pkg-config libfreetype-dev libfontconfig-dev libharfbuzz-dev
+          curl -fsSLo swift.tar.gz https://download.swift.org/swift-6.2.3-release/ubuntu2404/swift-6.2.3-RELEASE/swift-6.2.3-RELEASE-ubuntu24.04.tar.gz
+          mkdir -p $HOME/swift; tar xzf swift.tar.gz -C $HOME/swift --strip-components=1; rm swift.tar.gz
+          echo "$HOME/swift/usr/bin" >> $GITHUB_PATH
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          rustup toolchain install stable --profile minimal; rustup default stable
+          df -h /
+      - name: Sources
+        run: |
+          set -e
+          git clone -q --filter=blob:none --single-branch --branch loom https://github.com/TelegramMessenger/telegram-macos.git $HOME/w; cd $HOME/w
+          git fetch -q https://github.com/lickovan2/telegram-macos.git $FIX; git checkout -q FETCH_HEAD; git log -2 --format='%H %s'
+          for path in packages/Loom submodules/tlottie third-party/twidget third-party/widget-sandbox submodules/libprisma; do git submodule update --init --depth 1 -- $path || echo "no $path"; done
+          git clone -q --filter=blob:none --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
+          git -C submodules/telegram-ios submodule update --init -- third-party/mtproto-engine
+      - name: Engine
+        run: |
+          set -e
+          cd $HOME/w; python3 -B tools/engine/stage.py $HOME/e > $HOME/engine.log 2>&1 || { tail -40 $HOME/engine.log; exit 1; }
+          rm -rf $HOME/e/cache/lean-*; cd $HOME/e; cargo build --release --manifest-path native/Cargo.toml 2>&1 | tail -5
+          df -h /
+      - name: With the change
+        run: |
+          cd $HOME/w/packages/WebAppUI; export TELEGRAM_ENGINE=$HOME/e
+          set -o pipefail
+          swift test --filter WebAppUITests > $HOME/with.log 2>&1; code=$?
+          grep -E "error:|Executed|failed|passed .*Window" $HOME/with.log | tail -40; tail -5 $HOME/with.log; exit $code
+      - name: Without the change
+        if: success() || failure()
+        run: |
+          cd $HOME/w/packages/WebAppUI; export TELEGRAM_ENGINE=$HOME/e
+          sed -i '/browserWindow.closeInterceptor = /d' Sources/WebAppUI/WebappBrowserSession.swift; git diff --stat
+          swift test --filter testTheCloseButtonOfTheWindowClosesItsPages > $HOME/without.log 2>&1
+          grep -E "error:|Executed" $HOME/without.log | tail -10
+          exit 0
