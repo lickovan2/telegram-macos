@@ -13,7 +13,7 @@ concurrency:
 
 env:
   PYTHONUTF8: '1'
-  LOOM_SHA: cbbbdc71f34aa8cbc8e92fafc8b25b28ff78de4b
+  LOOM_SHA: 1efc944ab49bbe232ddbc1cc8c7cccd8e6586ac1
 
 jobs:
   app:
@@ -56,7 +56,7 @@ jobs:
           $fresh = -not (Test-Path C:\w\.git)
           if ($fresh) { git clone -q --filter=blob:none --single-branch --branch loom https://github.com/TelegramMessenger/telegram-macos.git C:\w; ok }
           Set-Location C:\w
-          git fetch -q origin $env:LOOM_SHA; ok
+          git fetch -q https://github.com/lickovan2/telegram-macos.git $env:LOOM_SHA; ok
           git checkout -q -f $env:LOOM_SHA; ok
           git clean -fdq -e .build
           git config submodule.submodules/tg_owt.url https://github.com/macosswift/tg_owt.git
