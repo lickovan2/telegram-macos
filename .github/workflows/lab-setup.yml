@@ -16,7 +16,7 @@ jobs:
         run: |
           git config --global core.longpaths true; git config --global core.symlinks true; git config --global core.autocrlf false
           git clone -q --filter=blob:none --no-checkout --single-branch --branch loom https://github.com/TelegramMessenger/telegram-macos.git C:\w; Set-Location C:\w
-          git sparse-checkout set tools packages/TelegramHost
+          git sparse-checkout set tools packages/TelegramHost Telegram-Mac
           git fetch -q https://github.com/lickovan2/telegram-macos.git uninstall-takes-everything; git checkout -q FETCH_HEAD; git log -1 --format='%H %s'
           if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6')) { choco install innosetup -y --no-progress | Select-Object -Last 2 }
           Get-ChildItem 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
