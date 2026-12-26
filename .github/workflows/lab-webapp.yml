@@ -42,6 +42,8 @@ jobs:
       - name: Without the change
         run: |
           cd $HOME/w/packages/WebAppUI; export TELEGRAM_ENGINE=$HOME/e
+          swift test --filter WebAppUITests > $HOME/with.log 2>&1 || true
+          echo '=== with the change'; grep -aE "error: |Executed|failed \\(" $HOME/with.log | cut -c1-300 | tail -6 || true
           sed -i '/browserWindow.closeInterceptor = /d' Sources/WebAppUI/WebappBrowserSession.swift; git diff --stat
           swift test --filter WebappBrowserTests > $HOME/without.log 2>&1 || true
           grep -aE "error: |Executed|failed \\(" $HOME/without.log | cut -c1-300 | tail -12 || true
