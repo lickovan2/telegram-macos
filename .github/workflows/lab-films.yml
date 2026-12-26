@@ -1,14 +1,14 @@
-name: Lab story canvas release
+name: Lab one film code
 
 on:
   push:
-    branches: [lab-story-release]
+    branches: [lab-films]
 
 permissions:
   contents: read
 
 concurrency:
-  group: lab-story-release
+  group: lab-films
   cancel-in-progress: true
 
 env:
@@ -62,6 +62,9 @@ jobs:
           git config submodule.submodules/tg_owt.url https://github.com/macosswift/tg_owt.git
           git config submodule.submodules/tgcalls.url https://github.com/TelegramMessenger/tgcalls.git
           foreach ($path in 'packages/Loom', 'submodules/libprisma', 'submodules/tlottie', 'submodules/tinyasr', 'submodules/tg_owt', 'submodules/tgcalls', 'third-party/widget-sandbox', 'third-party/twidget') { git submodule update --init --force --depth 1 -- $path; ok }
+          git -C packages/Loom fetch -q --depth 1 https://github.com/lickovan2/Loom.git films-pin; ok
+          git -C packages/Loom checkout -q -f FETCH_HEAD; ok
+          git -C packages/Loom log -1 --format='%H %s'
           if ($fresh) {
             git -C submodules/tg_owt submodule update --init --recursive --depth 1; ok
             git clone -q --filter=blob:none --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios; ok
