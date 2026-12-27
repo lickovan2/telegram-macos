@@ -5,6 +5,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+WINDOWS = os.name == "nt"
+EXE = ".exe" if WINDOWS else ""
 ROOT = Path(__file__).resolve().parent.parent.parent
 RUST_WS = Path(__file__).resolve().parent.parent
 SWIFT_SRC = ROOT / "packages" / "ChatHistoryPosition" / "Sources" / "ChatHistoryChanges"
@@ -474,7 +476,9 @@ def build_both(tmp: Path):
     swift_files = sorted(str(p) for p in SWIFT_SRC.glob("*.swift"))
     driver_swift = tmp / "main.swift"
     driver_swift.write_text(SWIFT_DRIVER)
-    swift_bin = tmp / "swift_diff"
+    swift_bin = tmp / f"swift_diff{EXE}"
+    library = "ChatHistoryChanges.dll" if WINDOWS else "libChatHistoryChanges.dylib"
+    find_library = [] if WINDOWS else ["-Xlinker", "-rpath", "-Xlinker", str(tmp)]
     subprocess.run(
         [
             "swiftc",
@@ -488,7 +492,7 @@ def build_both(tmp: Path):
             "-emit-module-path",
             str(tmp / "ChatHistoryChanges.swiftmodule"),
             "-o",
-            str(tmp / "libChatHistoryChanges.dylib"),
+            str(tmp / library),
             *swift_files,
         ],
         check=True,
@@ -504,10 +508,7 @@ def build_both(tmp: Path):
             "-L",
             str(tmp),
             "-lChatHistoryChanges",
-            "-Xlinker",
-            "-rpath",
-            "-Xlinker",
-            str(tmp),
+            *find_library,
             "-o",
             str(swift_bin),
             str(driver_swift),
@@ -534,7 +535,7 @@ def build_both(tmp: Path):
         env=env,
         check=True,
     )
-    rust_bin = target_dir / "release" / "examples" / "changes_diff"
+    rust_bin = target_dir / "release" / "examples" / f"changes_diff{EXE}"
     return swift_bin, rust_bin
 
 

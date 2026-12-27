@@ -6,6 +6,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+EXE = ".exe" if os.name == "nt" else ""
+
 SWIFT_MAIN = r"""import Foundation
 @testable import PlatformServices
 
@@ -450,7 +452,7 @@ let package = Package(
     name: "SwiftCompareMovie",
     platforms: [.macOS(.v10_13)],
     dependencies: [
-        .package(path: "{platform_services}"),
+        .package(path: "{platform_services.as_posix()}"),
     ],
     targets: [
         .executableTarget(
@@ -469,25 +471,24 @@ let package = Package(
     if not main_path.exists() or main_path.read_text() != SWIFT_MAIN:
         main_path.write_text(SWIFT_MAIN)
     build_dir = scratch / "swift-compare-movie"
-    subprocess.run(
-        [
-            "swift",
-            "build",
-            "--package-path",
-            str(pkg_dir),
-            "-c",
-            "release",
-            "-Xswiftc",
-            "-enable-testing",
-            "-j",
-            "6",
-            "--disable-sandbox",
-            "--scratch-path",
-            str(build_dir),
-        ],
-        check=True,
-    )
-    return build_dir / "release" / "swift-compare"
+    build = [
+        "swift",
+        "build",
+        "--package-path",
+        str(pkg_dir),
+        "-c",
+        "release",
+        "-Xswiftc",
+        "-enable-testing",
+        "-j",
+        "6",
+        "--disable-sandbox",
+        "--scratch-path",
+        str(build_dir),
+    ]
+    subprocess.run(build, check=True)
+    products = subprocess.check_output([*build, "--show-bin-path"], text=True).strip()
+    return Path(products) / f"swift-compare{EXE}"
 
 
 def build_rust(repo: Path, scratch: Path) -> Path:
@@ -512,7 +513,7 @@ def build_rust(repo: Path, scratch: Path) -> Path:
         env=env,
         check=True,
     )
-    return target_dir / "release" / "examples" / "movie_file_compare"
+    return target_dir / "release" / "examples" / f"movie_file_compare{EXE}"
 
 
 def report_detail(swift_bin: Path, rust_bin: Path, case_id: str) -> None:

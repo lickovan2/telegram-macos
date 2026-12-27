@@ -103,7 +103,14 @@ fn make_cube(dimension: usize, seed: u64) -> Vec<u8> {
 
 #[test]
 fn every_filter_matches_the_recorded_answers_of_swift() {
-    let expected: Vec<&str> = include_str!("swift.txt").lines().collect();
+    let mut expected: Vec<&str> = include_str!("swift.txt").lines().collect();
+    if cfg!(windows) {
+        for line in include_str!("swift-windows.txt").lines() {
+            let name = line.split(' ').next();
+            let index = expected.iter().position(|old| old.split(' ').next() == name).unwrap();
+            expected[index] = line;
+        }
+    }
     let mut actual: Vec<String> = Vec::with_capacity(expected.len());
 
     let test_pixels: [Ink; 12] = [

@@ -6,6 +6,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+EXE = ".exe" if os.name == "nt" else ""
+
 SWIFT_MAIN = r"""import Foundation
 import PathRaster
 @testable import PlatformServices
@@ -967,7 +969,7 @@ let package = Package(
     name: "SwiftCompareOpenType",
     platforms: [.macOS(.v10_13)],
     dependencies: [
-        .package(path: "{platform_services}"),
+        .package(path: "{platform_services.as_posix()}"),
     ],
     targets: [
         .executableTarget(
@@ -987,25 +989,24 @@ let package = Package(
     if not main_path.exists() or main_path.read_text() != SWIFT_MAIN:
         main_path.write_text(SWIFT_MAIN)
     build_dir = scratch / "swift-compare-open-type"
-    subprocess.run(
-        [
-            "swift",
-            "build",
-            "--package-path",
-            str(pkg_dir),
-            "-c",
-            "release",
-            "-Xswiftc",
-            "-enable-testing",
-            "-j",
-            "6",
-            "--disable-sandbox",
-            "--scratch-path",
-            str(build_dir),
-        ],
-        check=True,
-    )
-    return build_dir / "release" / "swift-compare"
+    build = [
+        "swift",
+        "build",
+        "--package-path",
+        str(pkg_dir),
+        "-c",
+        "release",
+        "-Xswiftc",
+        "-enable-testing",
+        "-j",
+        "6",
+        "--disable-sandbox",
+        "--scratch-path",
+        str(build_dir),
+    ]
+    subprocess.run(build, check=True)
+    products = subprocess.check_output([*build, "--show-bin-path"], text=True).strip()
+    return Path(products) / f"swift-compare{EXE}"
 
 
 def build_rust(repo: Path, scratch: Path) -> Path:
@@ -1030,7 +1031,7 @@ def build_rust(repo: Path, scratch: Path) -> Path:
         env=env,
         check=True,
     )
-    return target_dir / "release" / "examples" / "open_type_compare"
+    return target_dir / "release" / "examples" / f"open_type_compare{EXE}"
 
 
 def list_real_fonts(repo: Path) -> list[str]:
