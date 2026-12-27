@@ -13,7 +13,7 @@ concurrency:
 
 env:
   PYTHONUTF8: '1'
-  LOOM_SHA: 4291835f2ced06f7426b7ed089317774bf75f9d8
+  LOOM_SHA: e7aab2b19c65f4c1b9d6f6bb636dad7752e92345
 
 jobs:
   app:
@@ -75,7 +75,9 @@ jobs:
           $old = 'f"{studio[''PATH'']};{unix}"'
           if (-not $text.Contains($old)) { throw 'calls_windows.py changed' }
           $new = '";".join([part for part in studio["PATH"].split(";") if "\\VC\\Tools\\Llvm" not in part] + [str(unix)])'
-          [IO.File]::WriteAllText("C:\w\$file", $text.Replace($old, $new))
+          $loose = 'folder.as_posix().lower().encode() in data'
+          if (-not $text.Contains($loose)) { throw 'check_library changed' }
+          [IO.File]::WriteAllText("C:\w\$file", $text.Replace($old, $new).Replace($loose, 'folder.as_posix().lower().encode() + b"/" in data'))
           where.exe git sh make perl clang meson ninja swift cargo nasm
           rustc --version; swift --version
           git log -1 --format='%H %s'
