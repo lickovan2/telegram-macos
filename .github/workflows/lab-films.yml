@@ -1,6 +1,7 @@
 name: Lab one film code
 
 on:
+  workflow_dispatch:
   push:
     branches: [lab-films]
 
